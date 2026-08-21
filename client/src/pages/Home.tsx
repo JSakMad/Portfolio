@@ -393,10 +393,9 @@ export default function Home() {
     section.classList.toggle("pointer-over-control", Boolean(target?.closest("button, a, [role='button']")));
   };
   const handleStarMove = (event: ReactPointerEvent<HTMLElement>) => {
-    if (motionDisabled) return;
     pointerPositionRef.current = { x: event.clientX, y: event.clientY };
     activateReactiveCursor(event.currentTarget, event.target as Element, event.clientX, event.clientY);
-    if (event.currentTarget.id === "top" && heroStarsRef.current) {
+    if (!motionDisabled && event.currentTarget.id === "top" && heroStarsRef.current) {
       Array.from(heroStarsRef.current.children).forEach((star) => {
         const box = (star as HTMLElement).getBoundingClientRect();
         const dx = box.left + box.width / 2 - event.clientX;

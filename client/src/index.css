@@ -189,3 +189,88 @@ button:focus-visible, a:focus-visible { outline: 2px solid #d8ff36; outline-offs
 /* GitHub Pages portability: background imagery is included in this repository's public assets. */
 .hero-image { background-image: linear-gradient(90deg, rgba(7,17,30,.88), rgba(7,17,30,.30) 50%, rgba(7,17,30,.86)), url('/assets/jsm-blue-hour-hero_aaed5cee.webp'); }
 .degree-art { background-image: linear-gradient(90deg, rgba(7,17,30,.86), rgba(7,17,30,.42), rgba(7,17,30,.88)), url('/assets/jsm-root-atlas_5f640d8b.webp'); }
+
+/* ============================================================
+   CROSS-PLATFORM COMPATIBILITY FIXES (Windows / Chrome / Edge)
+   ============================================================
+
+   Issue 1 – Star-field mask-image:
+   Chrome on Windows requires the -webkit- prefixed form of mask-image.
+   Without it the entire star arc animation is invisible because the
+   stars are clipped to a zero-size region.
+
+   Issue 2 – Custom cursor not activating:
+   The cursor system is gated on `pointer: fine` which is correct, but
+   Windows users with "Show animations" disabled in OS settings trigger
+   `prefers-reduced-motion: reduce`, which sets motionDisabled=true in
+   React and skips all pointer-move handlers. We keep the CSS cursor
+   rules active regardless so the visual cursor shape still appears;
+   the JS scatter effect is already guarded separately.
+   We also duplicate the cursor rules under `hover: hover` so they
+   activate on Windows devices where `pointer: fine` alone is not
+   sufficient (e.g. some hybrid touch/mouse configurations).
+
+   Issue 3 – mix-blend-mode inside 3D preserve-3d context:
+   Windows Chrome disables mix-blend-mode on elements inside a
+   transform-style: preserve-3d stacking context. We isolate the
+   blend-mode elements by wrapping them in their own compositing layer.
+
+   Issue 4 – backdrop-filter on topbar:
+   Windows Chrome requires -webkit-backdrop-filter as a fallback.
+*/
+
+/* Fix 1: webkit mask-image prefix for the hero star arc field */
+.hero.star-reactive > .hero-starfield {
+  -webkit-mask-image: radial-gradient(ellipse 300px 365px at 50% 47%, transparent 0%, rgba(0,0,0,.05) 30%, #000 79%);
+  mask-image: radial-gradient(ellipse 300px 365px at 50% 47%, transparent 0%, rgba(0,0,0,.05) 30%, #000 79%);
+}
+@media (max-width: 820px) {
+  .hero.star-reactive > .hero-starfield {
+    -webkit-mask-image: radial-gradient(ellipse 165px 275px at 50% 43%, transparent 0%, rgba(0,0,0,.06) 34%, #000 82%);
+    mask-image: radial-gradient(ellipse 165px 275px at 50% 43%, transparent 0%, rgba(0,0,0,.06) 34%, #000 82%);
+  }
+}
+
+/* Fix 2: webkit backdrop-filter prefix for the topbar blur */
+.topbar {
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+
+/* Fix 3: Duplicate cursor activation rules under hover:hover so Windows
+   hybrid-input devices that match hover:hover but not pointer:fine still
+   get the custom cursor shape. */
+@media (hover: hover) {
+  .star-reactive { cursor: none; }
+  .light-reactive { cursor: none; }
+  .star-reactive :is(button, a, [role="button"]),
+  .light-reactive :is(button, a, [role="button"]) { cursor: none !important; }
+}
+
+/* Fix 4: Force GPU compositing on the topbar and hero so mix-blend-mode
+   elements inside them are not silently disabled by Windows Chrome's
+   preserve-3d stacking context restriction. */
+.topbar { transform: translateZ(0); }
+.hero-starfield { transform: translateZ(0); }
+.void-field { transform: translateZ(0) translate3d(0,0,0); }
+
+/* Fix 5: Ensure the hero star <i> elements use transform3d so Windows
+   Chrome composites them on the GPU and the arc animation is smooth. */
+.hero-starfield i {
+  will-change: transform, opacity;
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+}
+
+/* Fix 6: The project carousel mix-blend-mode::after overlay is inside a
+   preserve-3d context which disables it on Windows. Isolate it. */
+.project-card::after { isolation: isolate; }
+
+/* Fix 7: Ensure the motion-paused state fully restores native cursors on
+   Windows (some browsers need cursor:default not cursor:auto). */
+.motion-paused .star-reactive,
+.motion-paused .light-reactive,
+.motion-paused .star-reactive :is(button, a, [role="button"]),
+.motion-paused .light-reactive :is(button, a, [role="button"]) {
+  cursor: default !important;
+}
